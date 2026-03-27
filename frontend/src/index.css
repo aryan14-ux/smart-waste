@@ -1,0 +1,26 @@
+/* SmartWaste — Global Reset */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  background: #f0f7f0;
+  font-family: 'Outfit', system-ui, sans-serif;
+  color: #0f1f0f;
+}
+
+#root {
+  min-height: 100vh;
+}

@@ -1,4 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import MapView from "./MapView";
+
+const API_BASE = "http://localhost:5000/api/waste";
 
 const styles = `
   @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500&display=swap');
@@ -52,6 +55,93 @@ const styles = `
     from { opacity: 0; transform: scale(0.8); }
     to { opacity: 1; transform: scale(1); }
   }
+
+  /* ─── MOBILE RESPONSIVE ─────────────────────────────────────────────────────── */
+  @media (max-width: 768px) {
+    body { font-size: 14px; }
+    
+    /* Navbar - Stack on mobile */
+    nav { padding: 0 12px !important; }
+    nav > div { padding: 0 8px; height: 56px; }
+    .logo-text { display: none !important; }
+    .nav-buttons { gap: 2px !important; flex: 1; }
+    .nav-buttons button { padding: 5px 8px !important; font-size: 11px !important; }
+    .nav-status { display: none !important; }
+    
+    /* Hero Section */
+    section { padding: 40px 0 30px !important; }
+    section > div { padding: 0 16px !important; max-width: 100% !important; }
+    
+    h1 { font-size: clamp(28px, 8vw, 40px) !important; letter-spacing: -1px !important; }
+    p { font-size: 14px !important; line-height: 1.6 !important; }
+    
+    /* Hero Grid - Single column */
+    .hero-grid { grid-template-columns: 1fr !important; gap: 30px !important; }
+    
+    /* Stats Grid - 2 columns */
+    .stats-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 12px !important; }
+    .stats-grid > div { padding: 16px 12px !important; font-size: 24px !important; }
+    .stats-grid > div > div:last-child { font-size: 11px !important; }
+    
+    /* Buttons */
+    button { padding: 12px 20px !important; font-size: 13px !important; min-height: 44px; }
+    .button-group { flex-direction: column !important; gap: 10px !important; }
+    
+    /* Cards - Single column */
+    .card-grid, .category-grid { 
+      grid-template-columns: 1fr !important; 
+      gap: 16px !important; 
+    }
+    
+    /* Two-column layouts */
+    .two-column { grid-template-columns: 1fr !important; gap: 24px !important; }
+    
+    /* Three-column grids */
+    .three-column { grid-template-columns: 1fr !important; }
+    
+    /* Section titles */
+    .section-header h2 { font-size: 24px !important; }
+    .section-header p { font-size: 13px !important; }
+    
+    /* Spacing */
+    .spacing-lg { margin-bottom: 20px !important; }
+    .spacing-md { margin-bottom: 12px !important; }
+    
+    /* Modals and overlays */
+    .modal { max-width: 95vw !important; }
+    
+    /* Badge adjustments */
+    .badge { padding: 4px 12px !important; font-size: 11px !important; }
+  }
+
+  @media (max-width: 480px) {
+    h1 { font-size: clamp(22px, 7vw, 32px) !important; }
+    p { font-size: 13px !important; }
+    
+    section { padding: 30px 0 20px !important; }
+    section > div { padding: 0 12px !important; }
+    
+    /* Very small buttons */
+    button { padding: 10px 16px !important; font-size: 12px !important; }
+    
+    /* Single column for stats */
+    .stats-grid { grid-template-columns: 1fr !important; }
+    
+    /* Smaller fonts */
+    .nav-buttons button { font-size: 10px !important; padding: 4px 6px !important; }
+    
+    .modal { max-width: 98vw !important; }
+  }
+
+  /* Touch-friendly adjustments */
+  @media (hover: none) {
+    button { 
+      padding: 12px 18px !important;
+      min-height: 48px !important;
+      min-width: 48px !important;
+    }
+    button:active { opacity: 0.9; }
+  }
 `;
 
 // ─── DATA ─────────────────────────────────────────────────────────────────────
@@ -70,7 +160,7 @@ const CATEGORIES = [
     tip: "Compost within 48 hours to prevent odors."
   },
   {
-    id: "recycl",
+    id: "recyclable",
     name: "Recyclable",
     emoji: "♻️",
     color: "#0284c7",
@@ -83,7 +173,7 @@ const CATEGORIES = [
     tip: "Rinse containers before placing in recycling."
   },
   {
-    id: "hazard",
+    id: "hazardous",
     name: "Hazardous",
     emoji: "⚠️",
     color: "#ea580c",
@@ -112,21 +202,21 @@ const CATEGORIES = [
 
 const SCAN_ITEMS = [
   { name: "Banana Peel", cat: "organic", emoji: "🍌", sub: "Food Waste", conf: 97 },
-  { name: "Plastic Bottle", cat: "recycl", emoji: "🥤", sub: "PET Plastic", conf: 99 },
-  { name: "AA Battery", cat: "hazard", emoji: "🔋", sub: "E-Waste", conf: 95 },
+  { name: "Plastic Bottle", cat: "recyclable", emoji: "🥤", sub: "PET Plastic", conf: 99 },
+  { name: "AA Battery", cat: "hazardous", emoji: "🔋", sub: "E-Waste", conf: 95 },
   { name: "Coffee Cup", cat: "general", emoji: "☕", sub: "Non-recyclable", conf: 89 },
-  { name: "Cardboard Box", cat: "recycl", emoji: "📦", sub: "Paper/Cardboard", conf: 98 },
-  { name: "Paint Can", cat: "hazard", emoji: "🎨", sub: "Household Hazard", conf: 97 },
+  { name: "Cardboard Box", cat: "recyclable", emoji: "📦", sub: "Paper/Cardboard", conf: 98 },
+  { name: "Paint Can", cat: "hazardous", emoji: "🎨", sub: "Household Hazard", conf: 97 },
   { name: "Apple Core", cat: "organic", emoji: "🍎", sub: "Food Waste", conf: 99 },
-  { name: "Glass Jar", cat: "recycl", emoji: "🫙", sub: "Glass", conf: 96 },
+  { name: "Glass Jar", cat: "recyclable", emoji: "🫙", sub: "Glass", conf: 96 },
   { name: "Plastic Bag", cat: "general", emoji: "🛍️", sub: "Soft Plastic", conf: 91 },
 ];
 
 const HISTORY = [
   { item: "Pizza Box", emoji: "🍕", cat: "organic", sub: "Food-contaminated", conf: 91, time: "2m ago" },
-  { item: "Newspaper", emoji: "📰", cat: "recycl", sub: "Paper", conf: 99, time: "5m ago" },
-  { item: "Medicine Bottle", emoji: "💊", cat: "hazard", sub: "Pharmaceutical", conf: 88, time: "12m ago" },
-  { item: "Shampoo Bottle", emoji: "🧴", cat: "recycl", sub: "HDPE Plastic", conf: 96, time: "18m ago" },
+  { item: "Newspaper", emoji: "📰", cat: "recyclable", sub: "Paper", conf: 99, time: "5m ago" },
+  { item: "Medicine Bottle", emoji: "💊", cat: "hazardous", sub: "Pharmaceutical", conf: 88, time: "12m ago" },
+  { item: "Shampoo Bottle", emoji: "🧴", cat: "recyclable", sub: "HDPE Plastic", conf: 96, time: "18m ago" },
   { item: "Tissue Paper", emoji: "🧻", cat: "general", sub: "Non-recyclable", conf: 94, time: "31m ago" },
   { item: "Eggshell", emoji: "🥚", cat: "organic", sub: "Food Waste", conf: 99, time: "45m ago" },
 ];
@@ -139,12 +229,20 @@ const TIPS = [
 ];
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
+const getTimeAgo = (dateStr) => {
+  const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
+  if (diff < 60) return `${diff}s ago`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return `${Math.floor(diff / 86400)}d ago`;
+};
+
 const catStyle = (id) => {
   const map = {
-    organic: { color: "#16a34a", pale: "#dcfce7", label: "Organic" },
-    recycl:  { color: "#0284c7", pale: "#e0f2fe", label: "Recyclable" },
-    hazard:  { color: "#ea580c", pale: "#fff7ed", label: "Hazardous" },
-    general: { color: "#7c3aed", pale: "#f3e8ff", label: "General" },
+    organic:    { color: "#16a34a", pale: "#dcfce7", label: "Organic" },
+    recyclable: { color: "#0284c7", pale: "#e0f2fe", label: "Recyclable" },
+    hazardous:  { color: "#ea580c", pale: "#fff7ed", label: "Hazardous" },
+    general:    { color: "#7c3aed", pale: "#f3e8ff", label: "General" },
   };
   return map[id] || map.general;
 };
@@ -152,7 +250,9 @@ const catStyle = (id) => {
 // ─── COMPONENTS ───────────────────────────────────────────────────────────────
 
 function Navbar({ active, setActive }) {
-  const sections = ["Home", "Scanner", "Bins", "Analytics", "Tips", "History"];
+  const sections = ["Home", "Scanner", "Bins", "Map", "Analytics", "Tips", "History"];
+  const [mobileOpen, setMobileOpen] = useState(false);
+  
   return (
     <nav style={{
       position: "sticky", top: 0, zIndex: 100,
@@ -163,9 +263,9 @@ function Navbar({ active, setActive }) {
       <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: "'Outfit'", fontWeight: 800, fontSize: 20, letterSpacing: -0.5 }}>
           <div style={{ width: 36, height: 36, background: "var(--green)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>♻</div>
-          <span>Eco<span style={{ color: "var(--green)" }}>Sort</span></span>
+          <span style={{ display: 'none' }} className="logo-text">Eco<span style={{ color: "var(--green)" }}>Sort</span></span>
         </div>
-        <div style={{ display: "flex", gap: 4 }}>
+        <div style={{ display: "flex", gap: 4, overflowX: "auto", WebkitOverflowScrolling: "touch" }} className="nav-buttons">
           {sections.map(s => (
             <button key={s} onClick={() => setActive(s)}
               style={{
@@ -173,13 +273,13 @@ function Navbar({ active, setActive }) {
                 color: active === s ? "white" : "var(--muted)",
                 border: "none", borderRadius: 8, padding: "7px 14px",
                 fontFamily: "'Outfit'", fontSize: 13, fontWeight: 500,
-                cursor: "pointer", transition: "all 0.2s"
+                cursor: "pointer", transition: "all 0.2s", whiteSpace: "nowrap", minHeight: 36
               }}>
               {s}
             </button>
           ))}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--muted)" }} className="nav-status">
           <span style={{ width: 7, height: 7, background: "var(--green-light)", borderRadius: "50%", display: "inline-block", animation: "pulse 2s infinite" }}></span>
           AI Online
         </div>
@@ -204,7 +304,12 @@ function HeroSection({ setActive }) {
           AI-Powered Classification
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 80, alignItems: "center" }}>
+       <div className="hero-grid" style={{ 
+  display: "grid", 
+  gridTemplateColumns: "repeat(auto-fit, minmax(350px, 1fr))",
+  gap: 80, 
+  alignItems: "center" 
+}}>
           <div style={{ animation: "fadeUp 0.7s ease" }}>
             <h1 style={{ fontFamily: "'Outfit'", fontSize: "clamp(44px,5vw,72px)", fontWeight: 900, lineHeight: 1.0, letterSpacing: -3, marginBottom: 24 }}>
               Smarter<br /><span style={{ color: "var(--green)", position: "relative" }}>Waste</span><br />Sorting.
@@ -212,7 +317,7 @@ function HeroSection({ setActive }) {
             <p style={{ fontSize: 16, color: "var(--text2)", lineHeight: 1.8, marginBottom: 40, maxWidth: 460 }}>
               Identify any waste item instantly with our AI scanner. Get the right bin every time — reducing contamination, maximizing recycling, and building a cleaner planet.
             </p>
-            <div style={{ display: "flex", gap: 14 }}>
+            <div className="button-group" style={{ display: "flex", gap: 14 }}>
               <button onClick={() => setActive("Scanner")} style={{ background: "var(--green)", color: "white", border: "none", padding: "14px 30px", borderRadius: 10, fontFamily: "'Outfit'", fontSize: 15, fontWeight: 600, cursor: "pointer", boxShadow: "0 8px 24px rgba(22,163,74,0.3)", transition: "all 0.2s" }}>
                 🔍 Scan Now
               </button>
@@ -259,7 +364,7 @@ function HeroSection({ setActive }) {
         </div>
 
         {/* Stats row */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 20, marginTop: 64 }}>
+        <div className="stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 20, marginTop: 64 }}>
           {stats.map((s, i) => (
             <div key={i} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "24px", textAlign: "center", boxShadow: "var(--shadow)", animation: `fadeUp 0.6s ease ${0.1*i}s both` }}>
               <div style={{ fontFamily: "'Outfit'", fontSize: 36, fontWeight: 900, letterSpacing: -1, color: "var(--green)", marginBottom: 6 }}>{s.val}</div>
@@ -273,81 +378,350 @@ function HeroSection({ setActive }) {
 }
 
 function ScannerSection() {
+  const [mode, setMode] = useState("samples"); // "samples" or "upload"
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [saveStatus, setSaveStatus] = useState(null);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [error, setError] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
 
+  // ─── Quick Scan (samples) ────────────────────────────
   const handleScan = (item) => {
     setSelected(item);
     setResult(null);
+    setSaveStatus(null);
+    setError(null);
     setScanning(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       setScanning(false);
-      setResult(item);
+      setResult({ name: item.name, emoji: item.emoji, cat: item.cat, sub: item.sub, conf: item.conf, disposal: null });
+      try {
+        await fetch(API_BASE, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ itemName: item.name, emoji: item.emoji, category: item.cat, subType: item.sub, confidence: item.conf }),
+        });
+        setSaveStatus("saved");
+      } catch {
+        setSaveStatus("offline");
+      }
     }, 2000);
   };
 
-  const reset = () => { setResult(null); setSelected(null); setScanning(false); };
+  // ─── Image Upload ────────────────────────────────────
+  const handleFileSelect = (file) => {
+    if (!file) return;
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowed.includes(file.type)) {
+      setError("Please upload a JPEG, PNG, WebP, or GIF image.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Image must be under 10MB.");
+      return;
+    }
+    setError(null);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setResult(null);
+    setSaveStatus(null);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files[0];
+    handleFileSelect(file);
+  };
+
+  // ─── Image Compression Helper ───────────────────────
+  const _compressImage = (file) => {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.src = event.target.result;
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const MAX_WIDTH = 300;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > MAX_WIDTH) {
+            height *= MAX_WIDTH / width;
+            width = MAX_WIDTH;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          
+          // Get base64 string without prefix
+          const base64 = canvas.toDataURL("image/jpeg", 0.7);
+          resolve(base64.split(",")[1]);
+        };
+      };
+    });
+  };
+
+  const [analysisStep, setAnalysisStep] = useState("");
+
+  const handleAIScan = async () => {
+    if (!imageFile || scanning) return;
+
+    setScanning(true);
+    setResult(null);
+    setError(null);
+    setSaveStatus(null);
+
+    try {
+      // Immersive Simulation Steps
+      const steps = [
+        "📸 Analyzing visual patterns...",
+        "🔍 Detecting material composition...",
+        "🧪 Running heuristic inference...",
+        "🧠 Finalizing classification..."
+      ];
+      
+      for (const step of steps) {
+        setAnalysisStep(step);
+        await new Promise(r => setTimeout(r, 400)); // Faster for better UX
+      }
+
+      // NO Compression, NO Base64 needed anymore
+      // Send ONLY the imageName
+      const res = await fetch("http://localhost:5000/api/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageName: imageFile.name }),
+      });
+
+      const json = await res.json();
+      if (!json.success) throw new Error(json.message);
+
+      setResult({
+        name: json.data.itemName,
+        emoji: json.data.emoji,
+        cat: json.data.category,
+        sub: `AI Assessment (${json.confidence}% Confidence)`,
+        conf: json.confidence,
+        disposal: json.reason
+      });
+      setSaveStatus("saved");
+    } catch (err) {
+      console.error("Frontend Scan Error:", err);
+      setError(err.message || "Failed to connect to AI engine");
+    } finally {
+      setScanning(false);
+      setAnalysisStep("");
+    }
+  };
+
+  const reset = () => {
+    setResult(null);
+    setSelected(null);
+    setScanning(false);
+    setSaveStatus(null);
+    setImageFile(null);
+    setImagePreview(null);
+    setError(null);
+  };
 
   const c = result ? catStyle(result.cat) : null;
 
   return (
     <section style={{ padding: "60px 0", background: "var(--surface2)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 32px" }}>
-        <SectionHeader label="AI Scanner" title="Identify Any Waste Item" sub="Choose a sample item or upload a photo — get instant classification with confidence score." />
+        <SectionHeader label="AI Scanner" title="Identify Any Waste Item" sub="Upload a photo for real-time AI classification, or choose a sample item for a quick demo." />
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40, marginTop: 40 }}>
-          {/* Left: Item grid */}
+        {/* Mode Toggle */}
+        <div style={{ display: "flex", gap: 4, marginTop: 28, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: 4, width: "fit-content" }}>
+          {[
+            { key: "samples", label: "⚡ Quick Samples" },
+            { key: "upload", label: "📷 Upload Image" },
+          ].map((m) => (
+            <button key={m.key} onClick={() => { setMode(m.key); reset(); }}
+              style={{
+                background: mode === m.key ? "var(--green)" : "transparent",
+                color: mode === m.key ? "white" : "var(--muted)",
+                border: "none", borderRadius: 8, padding: "8px 18px",
+                fontFamily: "'Outfit'", fontSize: 13, fontWeight: 600,
+                cursor: "pointer", transition: "all 0.2s"
+              }}>{m.label}</button>
+          ))}
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40, marginTop: 28 }}>
+          {/* ─── LEFT PANEL ─────────────────────────────── */}
           <div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text2)", marginBottom: 16 }}>Quick Scan Samples</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10 }}>
-              {SCAN_ITEMS.map((item, i) => {
-                const isSelected = selected?.name === item.name;
-                const c2 = catStyle(item.cat);
-                return (
-                  <button key={i} onClick={() => handleScan(item)} style={{
-                    background: isSelected ? c2.pale : "var(--surface)",
-                    border: `1.5px solid ${isSelected ? c2.color : "var(--border)"}`,
-                    borderRadius: 12, padding: "16px 10px",
-                    cursor: "pointer", transition: "all 0.2s",
-                    textAlign: "center", fontFamily: "'Outfit'"
-                  }}>
-                    <div style={{ fontSize: 28, marginBottom: 6 }}>{item.emoji}</div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>{item.name}</div>
-                    <div style={{ fontSize: 10, color: "var(--muted)" }}>{item.sub}</div>
-                  </button>
-                );
-              })}
-            </div>
+            {mode === "samples" && (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text2)", marginBottom: 16 }}>Quick Scan Samples</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10 }}>
+                  {SCAN_ITEMS.map((item, i) => {
+                    const isSelected = selected?.name === item.name;
+                    const c2 = catStyle(item.cat);
+                    return (
+                      <button key={i} onClick={() => handleScan(item)} style={{
+                        background: isSelected ? c2.pale : "var(--surface)",
+                        border: `1.5px solid ${isSelected ? c2.color : "var(--border)"}`,
+                        borderRadius: 12, padding: "16px 10px",
+                        cursor: "pointer", transition: "all 0.2s",
+                        textAlign: "center", fontFamily: "'Outfit'"
+                      }}>
+                        <div style={{ fontSize: 28, marginBottom: 6 }}>{item.emoji}</div>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>{item.name}</div>
+                        <div style={{ fontSize: 10, color: "var(--muted)" }}>{item.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {mode === "upload" && (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text2)", marginBottom: 16 }}>Upload Waste Image</div>
+                {/* Drop Zone */}
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={handleDrop}
+                  onClick={() => document.getElementById("waste-image-input").click()}
+                  style={{
+                    background: dragOver ? "var(--green-pale)" : "var(--surface)",
+                    border: `2px dashed ${dragOver ? "var(--green)" : "var(--border)"}`,
+                    borderRadius: 16, padding: "40px 24px",
+                    textAlign: "center", cursor: "pointer",
+                    transition: "all 0.3s", minHeight: 200,
+                    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center"
+                  }}
+                >
+                  <input
+                    id="waste-image-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    style={{ display: "none" }}
+                    onChange={(e) => handleFileSelect(e.target.files[0])}
+                  />
+                  {!imagePreview ? (
+                    <>
+                      <div style={{ fontSize: 52, marginBottom: 16 }}>{dragOver ? "📥" : "🖼️"}</div>
+                      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6, color: "var(--text)" }}>
+                        {dragOver ? "Drop it here!" : "Drag & drop an image"}
+                      </div>
+                      <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 16 }}>or click to browse files</div>
+                      <div style={{ fontSize: 11, color: "var(--muted)", background: "var(--bg)", padding: "4px 12px", borderRadius: 6 }}>
+                        JPEG, PNG, WebP, GIF — max 10MB
+                      </div>
+                    </>
+                  ) : (
+                    <div style={{ width: "100%" }} onClick={(e) => e.stopPropagation()}>
+                      <img
+                        src={imagePreview}
+                        alt="Preview"
+                        style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 12, objectFit: "contain", marginBottom: 16, border: "1px solid var(--border)" }}
+                      />
+                      <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+                        <button onClick={(e) => { e.stopPropagation(); handleAIScan(); }} disabled={scanning}
+                          style={{
+                            background: "var(--green)", color: "white", border: "none",
+                            padding: "12px 28px", borderRadius: 10,
+                            fontFamily: "'Outfit'", fontSize: 14, fontWeight: 700,
+                            cursor: scanning ? "not-allowed" : "pointer",
+                            opacity: scanning ? 0.7 : 1,
+                            boxShadow: "0 6px 20px rgba(22,163,74,0.3)",
+                            transition: "all 0.2s"
+                          }}>
+                          {scanning ? "🔄 Analyzing..." : "🧠 Classify with AI"}
+                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); reset(); }}
+                          style={{
+                            background: "var(--bg)", color: "var(--text2)",
+                            border: "1px solid var(--border)", padding: "12px 20px",
+                            borderRadius: 10, fontFamily: "'Outfit'", fontSize: 14,
+                            fontWeight: 600, cursor: "pointer"
+                          }}>
+                          ✕ Clear
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {error && (
+                  <div style={{ marginTop: 16, padding: "12px 16px", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 10, fontSize: 13, color: "#ea580c", fontWeight: 500 }}>
+                    ⚠️ {error}
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
-          {/* Right: Scan viewport */}
+          {/* ─── RIGHT PANEL (Result Viewport) ──────────── */}
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
             <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 20, padding: 28, flex: 1, boxShadow: "var(--shadow)" }}>
-              {!selected && !scanning && !result && (
+              {/* Empty state */}
+              {!selected && !scanning && !result && !imagePreview && (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: 240, textAlign: "center" }}>
-                  <div style={{ fontSize: 56, marginBottom: 16, animation: "float 3s ease-in-out infinite" }}>📷</div>
-                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>Select an item to scan</div>
-                  <div style={{ fontSize: 13, color: "var(--muted)" }}>Choose from the samples on the left</div>
-                </div>
-              )}
-
-              {scanning && (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: 240 }}>
-                  <div style={{ position: "relative", width: 100, height: 100, marginBottom: 24 }}>
-                    <div style={{ fontSize: 60, textAlign: "center", lineHeight: "100px" }}>{selected.emoji}</div>
-                    <div style={{ position: "absolute", inset: 0, border: "2px solid var(--green)", borderRadius: 12 }}></div>
-                    <div style={{ position: "absolute", left: 0, right: 0, height: 3, background: "var(--green)", animation: "scanner 1.5s linear infinite", borderRadius: 2 }}></div>
+                  <div style={{ fontSize: 56, marginBottom: 16, animation: "float 3s ease-in-out infinite" }}>
+                    {mode === "upload" ? "🧠" : "📷"}
                   </div>
-                  <div style={{ fontWeight: 700, color: "var(--green)", marginBottom: 6 }}>Analyzing...</div>
-                  <div style={{ fontSize: 12, color: "var(--muted)", fontFamily: "'JetBrains Mono'" }}>Running AI classification model</div>
+                  <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>
+                    {mode === "upload" ? "Upload an image to scan" : "Select an item to scan"}
+                  </div>
+                  <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                    {mode === "upload" ? "Our AI will identify the waste type instantly" : "Choose from the samples on the left"}
+                  </div>
                 </div>
               )}
 
-              {result && c && (
+              {/* Scanning animation */}
+              {scanning && (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: 280 }}>
+                  <div style={{ position: "relative", width: 140, height: 140, marginBottom: 24 }}>
+                    {mode === "upload" && imagePreview ? (
+                      <img src={imagePreview} alt="Scanning" style={{ width: 140, height: 140, objectFit: "cover", borderRadius: 14 }} />
+                    ) : (
+                      <div style={{ fontSize: 80, textAlign: "center", lineHeight: "140px" }}>{selected?.emoji || "📷"}</div>
+                    )}
+                    <div style={{ position: "absolute", inset: 0, border: "2.5px solid var(--green)", borderRadius: 14 }}></div>
+                    <div style={{ position: "absolute", left: 0, right: 0, height: 3, background: "linear-gradient(90deg, transparent, var(--green), transparent)", animation: "scanner 1.5s linear infinite", borderRadius: 2 }}></div>
+                  </div>
+                  <div style={{ fontWeight: 700, color: "var(--green)", marginBottom: 6, fontSize: 16 }}>
+                    {analysisStep || "Analyzing..."}
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--muted)", fontFamily: "'JetBrains Mono'" }}>
+                    Demo Mode: Simulated AI classification
+                  </div>
+                  <div style={{ display: "flex", gap: 4, marginTop: 14 }}>
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--green)", animation: `pulse 1.2s ease-in-out ${i * 0.2}s infinite` }}></div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Result */}
+              {result && c && !scanning && (
                 <div style={{ animation: "fadeUp 0.5s ease" }}>
+                  {mode === "upload" && (
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+                      <span style={{ background: "#dcfce7", color: "#16a34a", fontSize: 10, padding: "3px 10px", borderRadius: 6, fontWeight: 700, letterSpacing: "0.05em" }}>🧠 AI CLASSIFIED</span>
+                    </div>
+                  )}
+
                   <div style={{ display: "flex", alignItems: "center", gap: 20, padding: 20, background: c.pale, borderRadius: 14, marginBottom: 20, border: `1.5px solid ${c.color}30` }}>
-                    <div style={{ fontSize: 60 }}>{result.emoji}</div>
+                    {mode === "upload" && imagePreview ? (
+                      <img src={imagePreview} alt="Scanned" style={{ width: 72, height: 72, borderRadius: 12, objectFit: "cover", border: `2px solid ${c.color}40` }} />
+                    ) : (
+                      <div style={{ fontSize: 60 }}>{result.emoji}</div>
+                    )}
                     <div>
                       <div style={{ fontFamily: "'Outfit'", fontSize: 24, fontWeight: 800, color: c.color }}>{result.name}</div>
                       <div style={{ fontSize: 14, color: "var(--text2)", marginBottom: 4 }}>→ {c.label} Bin · {result.sub}</div>
@@ -360,17 +734,28 @@ function ScannerSection() {
                     </div>
                   </div>
 
-                  <div style={{ fontSize: 13, color: "var(--text2)", marginBottom: 16 }}>
-                    <strong>Disposal Instructions:</strong> Place this item in the <strong style={{ color: c.color }}>{c.label}</strong> bin.
-                    {result.cat === "organic" && " This will be composted into nutrient-rich soil."}
-                    {result.cat === "recycl" && " Make sure it is clean and dry before disposal."}
-                    {result.cat === "hazard" && " Take to a designated hazardous waste drop-off point."}
-                    {result.cat === "general" && " This will go to landfill — consider alternatives next time."}
+                  <div style={{ fontSize: 13, color: "var(--text2)", marginBottom: 16, lineHeight: 1.7 }}>
+                    <strong>Disposal Instructions:</strong>{" "}
+                    {result.disposal ? (
+                      result.disposal
+                    ) : (
+                      <>
+                        Place this item in the <strong style={{ color: c.color }}>{c.label}</strong> bin.
+                        {result.cat === "organic" && " This will be composted into nutrient-rich soil."}
+                        {result.cat === "recycl" && " Make sure it is clean and dry before disposal."}
+                        {result.cat === "hazard" && " Take to a designated hazardous waste drop-off point."}
+                        {result.cat === "general" && " This will go to landfill — consider alternatives next time."}
+                      </>
+                    )}
                   </div>
 
-                  <button onClick={reset} style={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 20px", fontFamily: "'Outfit'", fontSize: 13, fontWeight: 600, cursor: "pointer", color: "var(--text2)" }}>
-                    ↩ Scan Another
-                  </button>
+                  <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                    <button onClick={reset} style={{ background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 20px", fontFamily: "'Outfit'", fontSize: 13, fontWeight: 600, cursor: "pointer", color: "var(--text2)" }}>
+                      ↩ Scan Another
+                    </button>
+                    {saveStatus === "saved" && <span style={{ fontSize: 12, color: "var(--green)", fontWeight: 600 }}>✓ Saved to database</span>}
+                    {saveStatus === "offline" && <span style={{ fontSize: 12, color: "var(--orange)", fontWeight: 600 }}>⚡ Backend offline — not saved</span>}
+                  </div>
                 </div>
               )}
             </div>
@@ -575,13 +960,44 @@ function TipsSection() {
 
 function HistorySection() {
   const [filter, setFilter] = useState("all");
+  const [history, setHistory] = useState(HISTORY);
+  const [loading, setLoading] = useState(true);
+  const [source, setSource] = useState("static");
 
-  const filtered = filter === "all" ? HISTORY : HISTORY.filter(h => h.cat === filter);
+  useEffect(() => {
+    const fetchHistory = async () => {
+      try {
+        const res = await fetch(API_BASE);
+        const json = await res.json();
+        if (json.success && json.data.length > 0) {
+          const mapped = json.data.map((d) => {
+            const ago = getTimeAgo(d.createdAt);
+            return { item: d.itemName, emoji: d.emoji || "🗑️", cat: d.category, sub: d.subType, conf: d.confidence, time: ago };
+          });
+          setHistory(mapped);
+          setSource("live");
+        }
+      } catch {
+        // fallback to static HISTORY data
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchHistory();
+  }, []);
+
+  const filtered = filter === "all" ? history : history.filter(h => h.cat === filter);
 
   return (
     <section style={{ padding: "60px 0", background: "var(--surface2)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 32px" }}>
         <SectionHeader label="Scan History" title="Recent Classifications" sub="All waste items scanned and categorized by the AI system." />
+        {!loading && (
+          <div style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, background: source === "live" ? "#dcfce7" : "#f3e8ff", color: source === "live" ? "#16a34a" : "#7c3aed", padding: "4px 12px", borderRadius: 100, fontSize: 11, fontWeight: 600 }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: source === "live" ? "#16a34a" : "#7c3aed", display: "inline-block" }}></span>
+            {source === "live" ? "Live from Database" : "Static Demo Data"}
+          </div>
+        )}
 
         {/* Filter tabs */}
         <div style={{ display: "flex", gap: 8, marginTop: 32, marginBottom: 24 }}>
@@ -685,6 +1101,7 @@ export default function App() {
       case "Home": return <><HeroSection setActive={setActive} /><BinsSection /></>;
       case "Scanner": return <ScannerSection />;
       case "Bins": return <BinsSection />;
+      case "Map": return <MapView />;
       case "Analytics": return <AnalyticsSection />;
       case "Tips": return <TipsSection />;
       case "History": return <HistorySection />;
