@@ -34,7 +34,9 @@ const userIcon = L.divIcon({
 
 const WASTE_STYLES = {
   organic: { emoji: "🌿", color: "#16a34a", label: "Organic" },
-  recycl:  { emoji: "♻️", color: "#0284c7", label: "Recyclable" },
+  recyclable: { emoji: "♻️", color: "#0284c7", label: "Recyclable" },
+  recycl: { emoji: "♻️", color: "#0284c7", label: "Recyclable" },
+  hazardous:  { emoji: "⚠️", color: "#ea580c", label: "Hazardous" },
   hazard:  { emoji: "⚠️", color: "#ea580c", label: "Hazardous" },
   general: { emoji: "🗑️", color: "#7c3aed", label: "General" },
   mixed:   { emoji: "🔄", color: "#6366f1", label: "Mixed" },
@@ -246,7 +248,7 @@ export default function MapView() {
 
         {/* Legend */}
         <div style={{ display: "flex", gap: 20, marginTop: 20, flexWrap: "wrap" }}>
-          {Object.entries(WASTE_STYLES).map(([key, ws]) => (
+          {Object.entries(WASTE_STYLES).filter(([key]) => !["recycl", "hazard"].includes(key)).map(([key, ws]) => (
             <div key={key} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "#3d5a3d" }}>
               <div style={{ width: 12, height: 12, borderRadius: 4, background: ws.color }}></div>
               {ws.emoji} {ws.label}

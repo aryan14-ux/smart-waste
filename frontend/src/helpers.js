@@ -22,7 +22,9 @@ export const catStyle = (id) => {
   const map = {
     organic:    { color: "#16a34a", pale: "#dcfce7", label: "Organic" },
     recyclable: { color: "#0284c7", pale: "#e0f2fe", label: "Recyclable" },
+    recycl:     { color: "#0284c7", pale: "#e0f2fe", label: "Recyclable" },
     hazardous:  { color: "#ea580c", pale: "#fff7ed", label: "Hazardous" },
+    hazard:     { color: "#ea580c", pale: "#fff7ed", label: "Hazardous" },
     general:    { color: "#7c3aed", pale: "#f3e8ff", label: "General" },
   };
   return map[id] || map.general;

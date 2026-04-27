@@ -64,9 +64,12 @@ const styles = `
     nav { padding: 0 12px !important; }
     nav > div { padding: 0 8px; height: 56px; }
     .logo-text { display: none !important; }
+    .nav-desktop { display: none !important; }
     .nav-buttons { gap: 2px !important; flex: 1; }
     .nav-buttons button { padding: 5px 8px !important; font-size: 11px !important; }
     .nav-status { display: none !important; }
+    .nav-toggle { display: inline-flex !important; }
+    .nav-mobile-panel { display: flex !important; }
     
     /* Hero Section */
     section { padding: 40px 0 30px !important; }
@@ -241,10 +244,18 @@ const catStyle = (id) => {
   const map = {
     organic:    { color: "#16a34a", pale: "#dcfce7", label: "Organic" },
     recyclable: { color: "#0284c7", pale: "#e0f2fe", label: "Recyclable" },
+    recycl:     { color: "#0284c7", pale: "#e0f2fe", label: "Recyclable" },
     hazardous:  { color: "#ea580c", pale: "#fff7ed", label: "Hazardous" },
+    hazard:     { color: "#ea580c", pale: "#fff7ed", label: "Hazardous" },
     general:    { color: "#7c3aed", pale: "#f3e8ff", label: "General" },
   };
   return map[id] || map.general;
+};
+
+// Map frontend category names to DB enum values
+const toDbCategory = (cat) => {
+  const map = { recyclable: "recycl", hazardous: "hazard" };
+  return map[cat] || cat;
 };
 
 // ─── COMPONENTS ───────────────────────────────────────────────────────────────
@@ -260,12 +271,12 @@ function Navbar({ active, setActive }) {
       borderBottom: "1px solid var(--border)",
       padding: "0 32px",
     }}>
-      <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
+      <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64, gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, fontFamily: "'Outfit'", fontWeight: 800, fontSize: 20, letterSpacing: -0.5 }}>
           <div style={{ width: 36, height: 36, background: "var(--green)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>♻</div>
           <span style={{ display: 'none' }} className="logo-text">Eco<span style={{ color: "var(--green)" }}>Sort</span></span>
         </div>
-        <div style={{ display: "flex", gap: 4, overflowX: "auto", WebkitOverflowScrolling: "touch" }} className="nav-buttons">
+        <div style={{ display: "flex", gap: 4, overflowX: "auto", WebkitOverflowScrolling: "touch" }} className="nav-buttons nav-desktop">
           {sections.map(s => (
             <button key={s} onClick={() => setActive(s)}
               style={{
@@ -283,7 +294,59 @@ function Navbar({ active, setActive }) {
           <span style={{ width: 7, height: 7, background: "var(--green-light)", borderRadius: "50%", display: "inline-block", animation: "pulse 2s infinite" }}></span>
           AI Online
         </div>
+        <button
+          type="button"
+          className="nav-toggle"
+          onClick={() => setMobileOpen((open) => !open)}
+          aria-expanded={mobileOpen}
+          aria-label="Toggle navigation"
+          style={{
+            display: "none",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            border: "1px solid var(--border)",
+            background: "var(--surface)",
+            color: "var(--text)",
+            fontSize: 18,
+            cursor: "pointer",
+            boxShadow: "var(--shadow)",
+          }}
+        >
+          {mobileOpen ? "✕" : "☰"}
+        </button>
       </div>
+      {mobileOpen && (
+        <div className="nav-mobile-panel" style={{ display: "none", padding: "0 8px 12px", maxWidth: 1200, margin: "0 auto", flexDirection: "column", gap: 6 }}>
+          {sections.map((s) => (
+            <button
+              key={s}
+              onClick={() => {
+                setActive(s);
+                setMobileOpen(false);
+              }}
+              style={{
+                width: "100%",
+                background: active === s ? "var(--green)" : "var(--surface)",
+                color: active === s ? "white" : "var(--text2)",
+                border: "1px solid var(--border)",
+                borderRadius: 10,
+                padding: "12px 14px",
+                fontFamily: "'Outfit'",
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: "pointer",
+                textAlign: "left",
+                boxShadow: "var(--shadow)",
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }
@@ -336,8 +399,8 @@ function HeroSection({ setActive }) {
               </div>
               {[
                 { emoji: "🍌", name: "Banana Peel", cat: "organic", sub: "Food Waste", conf: 97 },
-                { emoji: "🫙", name: "Glass Jar", cat: "recycl", sub: "Glass", conf: 99 },
-                { emoji: "🔋", name: "AA Battery", cat: "hazard", sub: "E-Waste", conf: 95 },
+                { emoji: "🫙", name: "Glass Jar", cat: "recyclable", sub: "Glass", conf: 99 },
+                { emoji: "🔋", name: "AA Battery", cat: "hazardous", sub: "E-Waste", conf: 95 },
               ].map((item, i) => {
                 const c = catStyle(item.cat);
                 return (
@@ -402,7 +465,7 @@ function ScannerSection() {
         await fetch(API_BASE, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ itemName: item.name, emoji: item.emoji, category: item.cat, subType: item.sub, confidence: item.conf }),
+          body: JSON.stringify({ itemName: item.name, emoji: item.emoji, category: toDbCategory(item.cat), subType: item.sub, confidence: item.conf }),
         });
         setSaveStatus("saved");
       } catch {
@@ -510,7 +573,10 @@ function ScannerSection() {
         cat: json.data.category,
         sub: `AI Assessment (${json.confidence}% Confidence)`,
         conf: json.confidence,
-        disposal: json.reason
+        disposal: json.reason,
+        aiModel: json.aiModel || "SmartWaste Advanced AI v2",
+        matchedPatterns: json.matchedPatterns || [],
+        processedAt: json.data.processedAt || new Date().toISOString()
       });
       setSaveStatus("saved");
     } catch (err) {
@@ -697,7 +763,7 @@ function ScannerSection() {
                     {analysisStep || "Analyzing..."}
                   </div>
                   <div style={{ fontSize: 12, color: "var(--muted)", fontFamily: "'JetBrains Mono'" }}>
-                    Demo Mode: Simulated AI classification
+                    Running Advanced AI Classification
                   </div>
                   <div style={{ display: "flex", gap: 4, marginTop: 14 }}>
                     {[0, 1, 2].map((i) => (
@@ -735,17 +801,41 @@ function ScannerSection() {
                   </div>
 
                   <div style={{ fontSize: 13, color: "var(--text2)", marginBottom: 16, lineHeight: 1.7 }}>
-                    <strong>Disposal Instructions:</strong>{" "}
+                    <strong>🤖 AI Analysis:</strong>{" "}
                     {result.disposal ? (
                       result.disposal
                     ) : (
                       <>
                         Place this item in the <strong style={{ color: c.color }}>{c.label}</strong> bin.
                         {result.cat === "organic" && " This will be composted into nutrient-rich soil."}
-                        {result.cat === "recycl" && " Make sure it is clean and dry before disposal."}
-                        {result.cat === "hazard" && " Take to a designated hazardous waste drop-off point."}
+                        {(result.cat === "recyclable" || result.cat === "recycl") && " Make sure it is clean and dry before disposal."}
+                        {(result.cat === "hazardous" || result.cat === "hazard") && " Take to a designated hazardous waste drop-off point."}
                         {result.cat === "general" && " This will go to landfill — consider alternatives next time."}
                       </>
+                    )}
+                  </div>
+
+                  {result.matchedPatterns && result.matchedPatterns.length > 0 && (
+                    <div style={{ marginBottom: 16, padding: "12px 14px", background: "rgba(22,163,74,0.05)", border: "1px solid rgba(22,163,74,0.2)", borderRadius: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--green)", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.05em" }}>📍 Detected Patterns</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                        {result.matchedPatterns.map((pattern, i) => (
+                          <span key={i} style={{ background: "var(--green-pale)", color: "var(--green)", padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 600 }}>
+                            {pattern}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>
+                      <strong>🧠 Model:</strong> {result.aiModel || "SmartWaste Advanced AI v2"}
+                    </span>
+                    {result.processedAt && (
+                      <span style={{ fontSize: 11 }}>
+                        ⏱ {new Date(result.processedAt).toLocaleTimeString()}
+                      </span>
                     )}
                   </div>
 
@@ -1011,7 +1101,7 @@ function HistorySection() {
                 border: "1px solid var(--border)", borderRadius: 8,
                 padding: "7px 16px", fontFamily: "'Outfit'", fontSize: 13, fontWeight: 500,
                 cursor: "pointer", transition: "all 0.2s", textTransform: "capitalize"
-              }}>{f === "all" ? "All" : f === "recycl" ? "Recyclable" : f.charAt(0).toUpperCase() + f.slice(1)}</button>
+              }}>{f === "all" ? "All" : catStyle(f).label}</button>
             );
           })}
         </div>
